@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Treasure Hunt Solver</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: #2a2a35;
+    --text: #e8e8f0;
+    --muted: #7a7a95;
+    --green: #22c55e;
+    --green-dim: #166534;
+    --gold: #f59e0b;
+    --gold-dim: #78350f;
+    --blue: #3b82f6;
+    --blue-dim: #1e3a8a;
+    --purple: #a855f7;
+    --purple-dim: #4c1d95;
+    --red: #ef4444;
+    --red-dim: #7f1d1d;
+    --teal: #14b8a6;
+    --teal-dim: #134e4a;
+    --wall: #1a1a20;
+    --visited: #1a2a4a;
+    --path: #1e3a5f;
+    --current: #2d1b5c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--gold), var(--purple));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, var(--gold), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 20px;
+  }
+
+  .hstat {
+    text-align: center;
+  }
+
+  .hstat-val {
+    font-size: 20px;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    color: var(--blue);
+  }
+
+  .hstat-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .right-col {
+    width: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .card-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Controls row */
+  .controls-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-group {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  /* Buttons */
+  .btn-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  button {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  button:hover { border-color: var(--blue); color: var(--text); background: var(--visited); }
+
+  button.mode-active {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+    color: #93c5fd;
+  }
+
+  button.mode-active.green-mode {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: #86efac;
+  }
+
+  button.mode-active.gold-mode {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: #fcd34d;
+  }
+
+  button.mode-active.red-mode {
+    background: var(--red-dim);
+    border-color: var(--red);
+    color: #fca5a5;
+  }
+
+  button.mode-active.teal-mode {
+    background: var(--teal-dim);
+    border-color: var(--teal);
+    color: #5eead4;
+  }
+
+  button.algo-active {
+    background: var(--purple-dim);
+    border-color: var(--purple);
+    color: #d8b4fe;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(168,85,247,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(168,85,247,0); }
+  }
+
+  .btn-danger {
+    background: var(--red-dim) !important;
+    border-color: var(--red) !important;
+    color: #fca5a5 !important;
+  }
+
+  .btn-special {
+    background: var(--purple-dim);
+    border-color: var(--purple);
+    color: #d8b4fe;
+  }
+
+  .btn-special:hover { filter: brightness(1.2); }
+
+  /* Grid */
+  #grid-container {
+    position: relative;
+  }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 2px;
+    background: var(--border);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+    transition: background 0.08s, transform 0.05s;
+    position: relative;
+  }
+
+  .cell:hover { filter: brightness(1.3); }
+  .cell:active { transform: scale(0.93); }
+
+  .cell.wall {
+    background: var(--wall);
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255,255,255,0.02) 0px,
+      rgba(255,255,255,0.02) 2px,
+      transparent 2px,
+      transparent 8px
+    );
+  }
+
+  .cell.start { background: var(--green-dim); }
+  .cell.treasure { background: var(--gold-dim); }
+  .cell.clue { background: var(--teal-dim); }
+
+  .cell.visited {
+    background: var(--visited);
+    animation: fadeIn 0.15s ease;
+  }
+
+  .cell.path {
+    background: var(--path);
+    animation: pathPop 0.2s ease;
+  }
+
+  .cell.current {
+    background: var(--current);
+    animation: currentPulse 0.4s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0.3; } to { opacity: 1; } }
+  @keyframes pathPop { 0% { transform: scale(0.7); opacity: 0.5; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes currentPulse { 0% { filter: brightness(2); } 100% { filter: brightness(1); } }
+
+  /* Coordinate labels */
+  .coord-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    opacity: 0.5;
+    position: absolute;
+    bottom: 2px;
+    right: 3px;
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  /* Status panel */
+  #msg-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+  }
+
+  #msg-box.success { border-color: var(--green); color: #86efac; background: rgba(34,197,94,0.08); }
+  #msg-box.error   { border-color: var(--red);   color: #fca5a5; background: rgba(239,68,68,0.08); }
+  #msg-box.info    { border-color: var(--blue);   color: #93c5fd; background: rgba(59,130,246,0.08); }
+  #msg-box.warning { border-color: var(--gold);   color: #fcd34d; background: rgba(245,158,11,0.08); }
+
+  .msg-icon { font-size: 16px; flex-shrink: 0; }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+
+  .stat-box.highlight { border-color: var(--blue); }
+
+  .stat-val {
+    font-size: 22px;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 3px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* Hot/Cold */
+  #hot-cold {
+    text-align: center;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.3s;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  #hot-cold.hot    { background: rgba(239,68,68,0.12);   color: #fca5a5; border: 1px solid var(--red); }
+  #hot-cold.warm   { background: rgba(245,158,11,0.12);  color: #fcd34d; border: 1px solid var(--gold); }
+  #hot-cold.cool   { background: rgba(59,130,246,0.12);  color: #93c5fd; border: 1px solid var(--blue); }
+  #hot-cold.cold   { background: rgba(99,102,241,0.12);  color: #c7d2fe; border: 1px solid #6366f1; }
+  #hot-cold.none   { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .leg-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* Speed slider */
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .slider-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--blue);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* Compare table */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .compare-table th {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Syne', sans-serif;
+  }
+
+  .compare-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: var(--text);
+  }
+
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table .best { color: var(--green); font-weight: 700; }
+  .compare-table .algo-name { color: var(--purple); font-weight: 700; }
+  .compare-table .na { color: var(--muted); }
+
+  /* Footer tip */
+  .tip {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 12px;
+    font-family: 'Space Mono', monospace;
+    opacity: 0.6;
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .right-col { width: 100%; }
+    .header-stats { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🗺️</div>
+      <div>
+        <h1>AI Treasure Hunt Solver</h1>
+        <div class="subtitle">Search Algorithm Visualizer</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="hstat">
+        <div class="hstat-val" id="h-steps">0</div>
+        <div class="hstat-label">Steps</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="h-path">0</div>
+        <div class="hstat-label">Path</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="h-time">0ms</div>
+        <div class="hstat-label">Time</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="left-col">
+
+      <!-- Controls -->
+      <div class="controls-row">
+        <div class="card ctrl-group">
+          <div class="card-title">Place Mode</div>
+          <div class="btn-grid">
+            <button id="m-start"    class="mode-active green-mode" onclick="setMode('start')">🟢 Start</button>
+            <button id="m-treasure" onclick="setMode('treasure')">💰 Treasure</button>
+            <button id="m-wall"     onclick="setMode('wall')">🧱 Wall</button>
+            <button id="m-clue"     onclick="setMode('clue')">⭐ Clue</button>
+            <button id="m-erase"    onclick="setMode('erase')">🗑️ Erase</button>
+          </div>
+        </div>
+
+        <div class="card ctrl-group">
+          <div class="card-title">Utility</div>
+          <div class="btn-grid">
+            <button onclick="clearSearch()">↩ Clear Path</button>
+            <button onclick="resetGrid()">⟳ Reset</button>
+            <button class="btn-special" onclick="generateMaze()">🌀 Maze</button>
+            <button class="btn-danger" onclick="clearAll()">✕ Clear All</button>
+          </div>
+          <div style="margin-top:10px">
+            <div class="card-title" style="margin-bottom:4px">Animation Speed</div>
+            <div class="slider-row">
+              <span style="font-size:11px;color:var(--muted)">Slow</span>
+              <input type="range" id="speed" min="10" max="490" value="380" step="10"
+                     oninput="document.getElementById('speed-val').textContent=this.value">
+              <span style="font-size:11px;color:var(--muted)">Fast</span>
+              <span class="slider-val" id="speed-val">380</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Algorithm Buttons -->
+      <div class="card">
+        <div class="card-title">Run Algorithm</div>
+        <div class="btn-grid">
+          <button class="algo-btn" id="btn-bfs"  onclick="runAlgo('bfs')">BFS — Breadth First</button>
+          <button class="algo-btn" id="btn-dfs"  onclick="runAlgo('dfs')">DFS — Depth First</button>
+          <button class="algo-btn" id="btn-astar" onclick="runAlgo('astar')">A* — Best Path</button>
+          <button class="algo-btn" id="btn-hill" onclick="runAlgo('hill')">Hill Climbing</button>
+          <button class="algo-btn btn-special"   onclick="compareAll()">⚡ Compare All</button>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div id="msg-box">
+        <span class="msg-icon">ℹ️</span>
+        <span id="msg-text">Place a start (🟢) and treasure (💰), draw walls, then run an algorithm.</span>
+      </div>
+
+      <!-- Grid -->
+      <div id="grid-container">
+        <div id="grid"></div>
+      </div>
+
+      <div class="tip">Click to place · Click + drag to paint walls · Drag slowly for best results</div>
+    </div>
+
+    <!-- Right Sidebar -->
+    <div class="right-col">
+
+      <!-- Hot/Cold -->
+      <div class="card">
+        <div class="card-title">Hot &amp; Cold Detector</div>
+        <div id="hot-cold" class="none">Place start &amp; treasure</div>
+      </div>
+
+      <!-- Stats -->
+      <div class="card">
+        <div class="card-title">Performance</div>
+        <div class="stats-grid">
+          <div class="stat-box" id="sb-steps">
+            <div class="stat-val" id="s-steps">—</div>
+            <div class="stat-label">Steps</div>
+          </div>
+          <div class="stat-box" id="sb-path">
+            <div class="stat-val" id="s-path">—</div>
+            <div class="stat-label">Path len</div>
+          </div>
+          <div class="stat-box" id="sb-visited">
+            <div class="stat-val" id="s-visited">—</div>
+            <div class="stat-label">Visited</div>
+          </div>
+          <div class="stat-box" id="sb-time">
+            <div class="stat-val" id="s-time">—</div>
+            <div class="stat-label">Time ms</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="card">
+        <div class="card-title">Legend</div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--green-dim);border-color:var(--green)"></div>Start position</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--gold-dim);border-color:var(--gold)"></div>Treasure</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--wall)"></div>Wall / obstacle</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--teal-dim);border-color:var(--teal)"></div>Clue point</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--visited)"></div>Visited node</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--path);border-color:var(--blue)"></div>Final path</div>
+          <div class="leg-item"><div class="leg-swatch" style="background:var(--current);border-color:var(--purple)"></div>Current node</div>
+        </div>
+      </div>
+
+      <!-- Algorithm Info -->
+      <div class="card">
+        <div class="card-title">Algorithm Guide</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.7;display:flex;flex-direction:column;gap:8px">
+          <div><span style="color:#93c5fd;font-weight:600">BFS</span> — Shortest path guaranteed. Explores layer by layer.</div>
+          <div><span style="color:#c7d2fe;font-weight:600">DFS</span> — Explores deep first. Path may not be shortest.</div>
+          <div><span style="color:#d8b4fe;font-weight:600">A*</span> — Optimal + efficient. Uses Manhattan heuristic.</div>
+          <div><span style="color:#86efac;font-weight:600">Hill</span> — Greedy. Fast but can get stuck at dead ends.</div>
+        </div>
+      </div>
+
+      <!-- Comparison -->
+      <div class="card" id="compare-panel" style="display:none">
+        <div class="card-title">Algorithm Comparison</div>
+        <table class="compare-table">
+          <thead>
+            <tr><th>Algo</th><th>Steps</th><th>Path</th><th>ms</th></tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const ROWS = 10, COLS = 10;
+let grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+let startPos = null, treasurePos = null;
+let mode = 'start', running = false, animCancel = false;
+const cells = [];
+let isDragging = false;
+
+// ─── Build Grid ───────────────────────────────────────────────
+function buildGrid() {
+  const g = document.getElementById('grid');
+  g.innerHTML = '';
+  cells.length = 0;
+  for (let r = 0; r < ROWS; r++) {
+    cells[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      const d = document.createElement('div');
+      d.className = 'cell';
+      d.dataset.r = r;
+      d.dataset.c = c;
+      // Coordinate label
+      const lbl = document.createElement('span');
+      lbl.className = 'coord-label';
+      lbl.textContent = r + ',' + c;
+      d.appendChild(lbl);
+      d.addEventListener('mousedown', (e) => { e.preventDefault(); isDragging = true; cellClick(r, c); });
+      d.addEventListener('mouseenter', () => { if (isDragging) cellClick(r, c); });
+      d.addEventListener('touchstart', (e) => { e.preventDefault(); cellClick(r, c); }, {passive: false});
+      d.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if (el && el.closest('.cell')) {
+          const cr = parseInt(el.closest('.cell').dataset.r);
+          const cc = parseInt(el.closest('.cell').dataset.c);
+          if (!isNaN(cr) && !isNaN(cc)) cellClick(cr, cc);
+        }
+      }, {passive: false});
+      g.appendChild(d);
+      cells[r][c] = d;
+    }
+  }
+  document.addEventListener('mouseup', () => isDragging = false);
+  renderGrid();
+}
+
+function renderGrid() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      applyCell(r, c);
+    }
+  }
+}
+
+function applyCell(r, c) {
+  const d = cells[r][c];
+  const v = grid[r][c];
+  // Remove state classes only
+  d.classList.remove('wall','start','treasure','clue','visited','path','current');
+  // Find/remove emoji spans
+  const old = d.querySelector('.emoji');
+  if (old) old.remove();
+  if (v === 1) d.classList.add('wall');
+  else if (v === 2) { d.classList.add('start'); addEmoji(d,'🟢'); }
+  else if (v === 3) { d.classList.add('treasure'); addEmoji(d,'💰'); }
+  else if (v === 4) { d.classList.add('clue'); addEmoji(d,'⭐'); }
+}
+
+function addEmoji(d, e) {
+  const s = document.createElement('span');
+  s.className = 'emoji';
+  s.style.cssText = 'position:absolute;font-size:18px;pointer-events:none;z-index:1';
+  s.textContent = e;
+  d.appendChild(s);
+}
+
+// ─── Mode ─────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  const modeClasses = {
+    start: 'green-mode', treasure: 'gold-mode', wall: 'red-mode',
+    clue: 'teal-mode', erase: ''
+  };
+  document.querySelectorAll('[id^="m-"]').forEach(b => b.className = 'mode-active'.slice() && (b.className = ''));
+  document.querySelectorAll('[id^="m-"]').forEach(b => { b.className = ''; });
+  const active = document.getElementById('m-' + m);
+  active.className = 'mode-active ' + (modeClasses[m] || '');
+}
+
+// ─── Cell Click ───────────────────────────────────────────────
+function cellClick(r, c) {
+  if (running) return;
+  clearSearch();
+  if (mode === 'start') {
+    if (startPos) grid[startPos[0]][startPos[1]] = 0;
+    startPos = [r, c]; grid[r][c] = 2;
+  } else if (mode === 'treasure') {
+    if (treasurePos) grid[treasurePos[0]][treasurePos[1]] = 0;
+    treasurePos = [r, c]; grid[r][c] = 3;
+  } else if (mode === 'wall') {
+    if (grid[r][c] !== 2 && grid[r][c] !== 3) grid[r][c] = (grid[r][c] === 1 ? 0 : 1);
+  } else if (mode === 'clue') {
+    if (grid[r][c] === 0) grid[r][c] = 4;
+  } else if (mode === 'erase') {
+    if (grid[r][c] === 2) startPos = null;
+    if (grid[r][c] === 3) treasurePos = null;
+    grid[r][c] = 0;
+  }
+  applyCell(r, c);
+  updateHotCold();
+}
+
+// ─── Hot & Cold ───────────────────────────────────────────────
+function updateHotCold() {
+  const el = document.getElementById('hot-cold');
+  if (!startPos || !treasurePos) {
+    el.className = 'none';
+    el.textContent = 'Place start & treasure';
+    return;
+  }
+  const d = heuristic(startPos[0], startPos[1], treasurePos[0], treasurePos[1]);
+  const maxD = ROWS + COLS - 2;
+  const pct = d / maxD;
+  if (pct < 0.15) { el.className = 'hot';  el.textContent = '🔥 SCORCHING HOT!'; }
+  else if (pct < 0.35) { el.className = 'warm'; el.textContent = '☀️ Getting warm…'; }
+  else if (pct < 0.6)  { el.className = 'cool'; el.textContent = '🌊 Feeling cool'; }
+  else               { el.className = 'cold'; el.textContent = '🧊 Freezing cold!'; }
+}
+
+// ─── Utility ──────────────────────────────────────────────────
+function heuristic(r1, c1, r2, c2) {
+  return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+}
+
+function getNeighbors(r, c) {
+  return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]
+    .filter(([nr,nc]) => nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] !== 1);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function getDelay() { return 510 - parseInt(document.getElementById('speed').value); }
+
+// ─── Clear / Reset ────────────────────────────────────────────
+function clearSearch() {
+  animCancel = true;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const d = cells[r][c];
+      d.classList.remove('visited','path','current');
+    }
+  }
+  renderGrid();
+}
+
+function resetGrid() {
+  if (running) return;
+  animCancel = true;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = 0;
+  startPos = null; treasurePos = null;
+  renderGrid();
+  setMsg('ℹ️', 'Grid reset. Place start and treasure.', '');
+  resetStats();
+  updateHotCold();
+  document.getElementById('compare-panel').style.display = 'none';
+}
+
+function clearAll() {
+  if (running) return;
+  animCancel = true;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === 1 || grid[r][c] === 4) grid[r][c] = 0;
+  renderGrid();
+  setMsg('ℹ️', 'Walls and clues cleared.', 'info');
+}
+
+function resetStats() {
+  ['s-steps','s-path','s-visited','s-time'].forEach(id => document.getElementById(id).textContent = '—');
+  ['h-steps','h-path','h-time'].forEach(id => document.getElementById(id).textContent = id === 'h-time' ? '0ms' : '0');
+  ['sb-steps','sb-path','sb-visited','sb-time'].forEach(id => document.getElementById(id).classList.remove('highlight'));
+}
+
+// ─── Messaging ────────────────────────────────────────────────
+function setMsg(icon, text, type) {
+  const box = document.getElementById('msg-box');
+  box.className = type || '';
+  box.innerHTML = `<span class="msg-icon">${icon}</span><span id="msg-text">${text}</span>`;
+}
+
+function setStats(steps, path, visited, time) {
+  document.getElementById('s-steps').textContent = steps;
+  document.getElementById('s-path').textContent = path;
+  document.getElementById('s-visited').textContent = visited;
+  document.getElementById('s-time').textContent = time;
+  document.getElementById('h-steps').textContent = steps;
+  document.getElementById('h-path').textContent = path;
+  document.getElementById('h-time').textContent = time + 'ms';
+  ['sb-steps','sb-path','sb-visited','sb-time'].forEach(id => document.getElementById(id).classList.add('highlight'));
+}
+
+// ─── Draw Path ────────────────────────────────────────────────
+async function drawPath(parent, start, end, silent) {
+  const path = [];
+  let cur = end;
+  while (cur) {
+    path.unshift(cur);
+    cur = parent[cur[0] + ',' + cur[1]];
+  }
+  if (!silent) {
+    for (const [r, c] of path) {
+      if (animCancel) return null;
+      const d = cells[r][c];
+      d.classList.remove('visited','current','wall','start','treasure','clue');
+      if (grid[r][c] !== 2 && grid[r][c] !== 3) {
+        d.classList.add('path');
+        const old = d.querySelector('.emoji');
+        if (old) old.remove();
+      }
+      await delay(Math.max(15, getDelay() / 2));
+    }
+  }
+  // Re-apply start/treasure
+  applyCell(start[0], start[1]);
+  applyCell(end[0], end[1]);
+  return path;
+}
+
+// ─── BFS ──────────────────────────────────────────────────────
+async function bfs(start, end, silent) {
+  const queue = [[...start]];
+  const visited = {};
+  const parent = {};
+  const sk = start[0] + ',' + start[1];
+  visited[sk] = true;
+  let steps = 0, visitedCount = 0;
+  const t0 = performance.now();
+
+  while (queue.length) {
+    if (animCancel && !silent) return null;
+    const [r, c] = queue.shift();
+    steps++;
+    visitedCount++;
+
+    if (!silent && grid[r][c] !== 2 && grid[r][c] !== 3) {
+      const d = cells[r][c];
+      d.classList.remove('visited');
+      d.classList.add('current');
+      await delay(getDelay());
+      if (animCancel) return null;
+      d.classList.remove('current');
+      d.classList.add('visited');
+    }
+
+    if (r === end[0] && c === end[1]) {
+      const path = await drawPath(parent, start, end, silent);
+      return { steps, path: path ? path.length : 0, visited: visitedCount, time: Math.round(performance.now() - t0) };
+    }
+
+    for (const [nr, nc] of getNeighbors(r, c)) {
+      const k = nr + ',' + nc;
+      if (!visited[k]) {
+        visited[k] = true;
+        parent[k] = [r, c];
+        queue.push([nr, nc]);
+      }
+    }
+  }
+  return null;
+}
+
+// ─── DFS ──────────────────────────────────────────────────────
+async function dfs(start, end, silent) {
+  const stack = [[...start]];
+  const visited = {};
+  const parent = {};
+  let steps = 0, visitedCount = 0;
+  const t0 = performance.now();
+
+  while (stack.length) {
+    if (animCancel && !silent) return null;
+    const [r, c] = stack.pop();
+    const k = r + ',' + c;
+    if (visited[k]) continue;
+    visited[k] = true;
+    steps++;
+    visitedCount++;
+
+    if (!silent && grid[r][c] !== 2 && grid[r][c] !== 3) {
+      const d = cells[r][c];
+      d.classList.add('current');
+      await delay(getDelay());
+      if (animCancel) return null;
+      d.classList.remove('current');
+      d.classList.add('visited');
+    }
+
+    if (r === end[0] && c === end[1]) {
+      const path = await drawPath(parent, start, end, silent);
+      return { steps, path: path ? path.length : 0, visited: visitedCount, time: Math.round(performance.now() - t0) };
+    }
+
+    for (const [nr, nc] of getNeighbors(r, c)) {
+      const nk = nr + ',' + nc;
+      if (!visited[nk]) {
+        parent[nk] = [r, c];
+        stack.push([nr, nc]);
+      }
+    }
+  }
+  return null;
+}
+
+// ─── A* ───────────────────────────────────────────────────────
+async function astar(start, end, silent) {
+  // Min-heap via sorted array (sufficient for 10x10)
+  const open = [{ f: heuristic(start[0], start[1], end[0], end[1]), g: 0, r: start[0], c: start[1] }];
+  const gCost = {};
+  const parent = {};
+  const sk = start[0] + ',' + start[1];
+  gCost[sk] = 0;
+  let steps = 0, visitedCount = 0;
+  const t0 = performance.now();
+
+  while (open.length) {
+    if (animCancel && !silent) return null;
+    open.sort((a, b) => a.f - b.f);
+    const { g, r, c } = open.shift();
+    const k = r + ',' + c;
+    steps++;
+    visitedCount++;
+
+    if (!silent && grid[r][c] !== 2 && grid[r][c] !== 3) {
+      const d = cells[r][c];
+      d.classList.add('current');
+      await delay(getDelay());
+      if (animCancel) return null;
+      d.classList.remove('current');
+      d.classList.add('visited');
+    }
+
+    if (r === end[0] && c === end[1]) {
+      const path = await drawPath(parent, start, end, silent);
+      return { steps, path: path ? path.length : 0, visited: visitedCount, time: Math.round(performance.now() - t0) };
+    }
+
+    for (const [nr, nc] of getNeighbors(r, c)) {
+      const ng = g + 1;
+      const nk = nr + ',' + nc;
+      if (gCost[nk] === undefined || ng < gCost[nk]) {
+        gCost[nk] = ng;
+        parent[nk] = [r, c];
+        open.push({ f: ng + heuristic(nr, nc, end[0], end[1]), g: ng, r: nr, c: nc });
+      }
+    }
+  }
+  return null;
+}
+
+// ─── Hill Climbing ────────────────────────────────────────────
+async function hillClimbing(start, end, silent) {
+  let cur = [...start];
+  const visited = {};
+  const parent = {};
+  visited[cur[0] + ',' + cur[1]] = true;
+  let steps = 0, visitedCount = 0;
+  const t0 = performance.now();
+
+  while (true) {
+    if (animCancel && !silent) return null;
+    const [r, c] = cur;
+    steps++;
+    visitedCount++;
+
+    if (!silent && grid[r][c] !== 2 && grid[r][c] !== 3) {
+      const d = cells[r][c];
+      d.classList.add('current');
+      await delay(getDelay());
+      if (animCancel) return null;
+      d.classList.remove('current');
+      d.classList.add('visited');
+    }
+
+    if (r === end[0] && c === end[1]) {
+      const path = await drawPath(parent, start, end, silent);
+      return { steps, path: path ? path.length : 0, visited: visitedCount, time: Math.round(performance.now() - t0) };
+    }
+
+    const neighbors = getNeighbors(r, c).filter(([nr, nc]) => !visited[nr + ',' + nc]);
+    if (!neighbors.length) break;
+
+    let best = null, bestH = Infinity;
+    for (const [nr, nc] of neighbors) {
+      const h = heuristic(nr, nc, end[0], end[1]);
+      if (h < bestH) { bestH = h; best = [nr, nc]; }
+    }
+
+    const curH = heuristic(r, c, end[0], end[1]);
+    if (!best || bestH >= curH) break; // local optimum
+
+    visited[best[0] + ',' + best[1]] = true;
+    parent[best[0] + ',' + best[1]] = [r, c];
+    cur = best;
+  }
+  return null;
+}
+
+// ─── Run Algorithm ────────────────────────────────────────────
+async function runAlgo(name) {
+  if (running) { animCancel = true; return; }
+  if (!startPos || !treasurePos) {
+    setMsg('⚠️', 'Place start (🟢) and treasure (💰) first!', 'error');
+    return;
+  }
+  clearSearch();
+  animCancel = false;
+  running = true;
+
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('algo-active'));
+  document.getElementById('btn-' + name).classList.add('algo-active');
+  setMsg('⚡', 'Running ' + name.toUpperCase() + '...', 'info');
+  resetStats();
+
+  const algos = { bfs, dfs, astar, hill: hillClimbing };
+  const result = await algos[name](startPos, treasurePos, false);
+
+  running = false;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('algo-active'));
+
+  if (result) {
+    setStats(result.steps, result.path, result.visited, result.time);
+    setMsg('✅', name.toUpperCase() + ' found the treasure! Path length: ' + result.path + ' | Visited: ' + result.visited + ' nodes', 'success');
+  } else if (!animCancel) {
+    setMsg('❌', 'No path found! The treasure is unreachable — remove some walls.', 'error');
+  }
+}
+
+// ─── Compare All ──────────────────────────────────────────────
+async function compareAll() {
+  if (running) return;
+  if (!startPos || !treasurePos) {
+    setMsg('⚠️', 'Place start and treasure first!', 'error');
+    return;
+  }
+  running = true;
+  setMsg('⚡', 'Running all algorithms silently for comparison…', 'info');
+
+  const algos = [
+    ['BFS', bfs], ['DFS', dfs], ['A*', astar], ['Hill', hillClimbing]
+  ];
+  const results = [];
+
+  for (const [name, fn] of algos) {
+    animCancel = false;
+    const r = await fn(startPos, treasurePos, true);
+    results.push({ name, r });
+  }
+
+  running = false;
+  clearSearch();
+
+  // Find bests
+  const found = results.filter(x => x.r);
+  const minSteps  = found.length ? Math.min(...found.map(x => x.r.steps))   : Infinity;
+  const minPath   = found.length ? Math.min(...found.map(x => x.r.path))    : Infinity;
+  const minTime   = found.length ? Math.min(...found.map(x => x.r.time))    : Infinity;
+
+  const tbody = document.getElementById('compare-body');
+  tbody.innerHTML = '';
+  for (const { name, r } of results) {
+    const tr = document.createElement('tr');
+    if (r) {
+      tr.innerHTML = `
+        <td class="algo-name">${name}</td>
+        <td class="${r.steps === minSteps ? 'best' : ''}">${r.steps}</td>
+        <td class="${r.path  === minPath  ? 'best' : ''}">${r.path}</td>
+        <td class="${r.time  === minTime  ? 'best' : ''}">${r.time}</td>`;
+    } else {
+      tr.innerHTML = `<td class="algo-name">${name}</td><td class="na" colspan="3">No path</td>`;
+    }
+    tbody.appendChild(tr);
+  }
+  document.getElementById('compare-panel').style.display = 'block';
+  setMsg('📊', 'Comparison done! Green = best in category.', 'success');
+}
+
+// ─── Maze Generator ───────────────────────────────────────────
+function generateMaze() {
+  if (running) return;
+  clearSearch();
+
+  // Recursive backtracker on a 5x5 subgrid (scaled to 10x10)
+  // Start by filling all with walls
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (grid[r][c] !== 2 && grid[r][c] !== 3) grid[r][c] = 1;
+  }
+
+  // Carve passages
+  const visited2 = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+  function carve(r, c) {
+    visited2[r][c] = true;
+    grid[r][c] = 0;
+    const dirs = [[0,2],[2,0],[0,-2],[-2,0]].sort(() => Math.random() - 0.5);
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && !visited2[nr][nc]) {
+        grid[r + dr/2][c + dc/2] = 0;
+        carve(nr, nc);
+      }
+    }
+  }
+  carve(0, 0);
+
+  // Restore start/treasure
+  if (startPos) grid[startPos[0]][startPos[1]] = 2;
+  if (treasurePos) grid[treasurePos[0]][treasurePos[1]] = 3;
+
+  renderGrid();
+  setMsg('🌀', 'Random maze generated! Try running A* for the optimal path.', 'info');
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+buildGrid();
+setMsg('ℹ️', 'Place a start (🟢) and treasure (💰), draw walls, then run an algorithm.', '');
+setMode('start');
+</script>
+</body>
+</html>
